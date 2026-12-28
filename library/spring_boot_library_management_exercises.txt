@@ -1,0 +1,418 @@
+# Spring Boot – Library Management System
+## 8 Practical Backend Development Exercises
+
+**Estimated duration:** 1 working day
+
+## Technology Stack
+
+- Java
+- Maven
+- Spring Boot
+- PostgreSQL
+- Spring Data JPA / Hibernate
+- Lombok
+- MapStruct
+- Jakarta Validation
+
+## General Architecture
+
+Follow this architecture for all exercises:
+
+`Controller → Service → Repository → PostgreSQL`
+
+Use:
+- Request DTOs for incoming API data.
+- Response DTOs for outgoing API data.
+- MapStruct for Entity-to-DTO and DTO-to-Entity conversion.
+- Lombok to reduce boilerplate.
+- Jakarta Validation for request validation.
+- Proper exception handling.
+
+**Important:** Never expose JPA entities directly through API responses.
+
+---
+
+## 1. Library Member CRUD  - DONE 
+
+Create CRUD operations for library members.
+
+**Member fields:**
+- ID
+- First name
+- Last name
+- Email
+- Membership date
+
+**Required endpoints:**
+
+- `GET /api/members` – Get all members.
+- `POST /api/members` – Register a member.
+- `GET /api/members/{id}` – Get a member by ID.
+- `PUT /api/members/{id}` – Update a member.
+- `DELETE /api/members/{id}` – Delete a member.
+
+**Expected response:**
+
+```json
+{
+  "id": 1,
+  "firstName": "John",
+  "lastName": "Smith",
+  "email": "john@gmail.com",
+  "membershipDate": "2026-12-25"
+}
+```
+
+**Focus:** CRUD operations, DTOs, MapStruct, Controller, Service and Repository.
+
+Feedback:
+- Using generic RuntimeException for different error scenarios.
+- Returning 409 for resource-not-found errors - need to use 404
+- Not checking duplicate emails during updates.
+- Potential deletion failures due to borrowing foreign keys.
+
+---
+
+## 2. Book CRUD, Filtering and Pagination - DONE
+
+Create CRUD operations for books.
+
+**Book fields:**
+- ID
+- Title
+- ISBN
+- Publication year
+- Available
+
+**Required endpoints:**
+
+- `POST /api/books`
+- `GET /api/books/{id}`
+- `GET /api/books`
+- `PUT /api/books/{id}`
+- `DELETE /api/books/{id}`
+
+scope reduced to , as they are exact duplication of problem 1
+- `GET /api/books/{id}`
+
+
+**Additional requirements – Filtering and Pagination:**
+
+Extend `GET /api/books` to support:
+
+- `title` – Filter by book title (partial match).
+- `isbn` – Filter by ISBN.
+- `available` – Filter by availability.
+- `page` – Page number.
+- `size` – Number of records per page.
+- `sortBy` – Field to sort by.
+- `direction` – ASC or DESC.
+
+**Example request:**
+
+```http
+GET /api/books?title=java&available=true&page=0&size=10&sortBy=title&direction=ASC
+```
+
+**Expected response:**
+
+```json
+{
+  "content": [
+    {
+      "id": 10,
+      "title": "Effective Java",
+      "isbn": "9780134685991",
+      "publicationYear": 2018,
+      "available": true
+    }
+  ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 25,
+  "totalPages": 3,
+  "last": false
+}
+```
+
+**Focus:** CRUD, DTO mapping, validation, Spring Data JPA `Pageable`, `Page`, filtering and sorting.
+
+---
+
+## 3. One-to-Many and Many-to-One – Members and Borrowings  - DONE
+
+Implement the relationship between members and borrowing records.
+
+**Requirements:**
+
+- One member can have multiple borrowing records.
+- Each borrowing record belongs to one member.
+- A borrowing record should contain a borrow date and due date.
+- Use `@OneToMany` and `@ManyToOne`.
+
+**Expected response when retrieving a member:**
+one to many
+```json
+{
+  "id": 1,
+  "firstName": "John",
+  "lastName": "Smith",
+  "borrowings": [
+    {
+      "borrowingId": 100,
+      "bookId": 10,
+      "bookTitle": "Clean Code",
+      "borrowDate": "2026-12-20",
+      "dueDate": "2027-01-05"
+    }
+  ]
+}
+```
+GET /borrowings/{borrowingId}
+
+Many to one
+{
+  "id": 1,
+  "bookTitle": "Effective Java",
+  "borrowDate": "2025-12-01",
+  "member": {
+    "id": 1,
+    "firstName": "John",
+    "lastName": "Smith"
+  }
+}
+
+**Focus:** Entity relationships, foreign keys, `mappedBy`, nested DTOs and MapStruct.
+
+---
+
+## 4. One-to-One – Members and Membership Profiles
+
+/members/{memberId}/membership-profile
+Implement a one-to-one relationship between members and membership profiles.
+
+**Membership profile fields:**
+
+- ID
+- Member ID
+- Membership number
+- Membership type
+- Expiration date
+
+**Requirements:**
+
+- Each member can have one membership profile.
+- Each profile belongs to one member.
+- Use `@OneToOne`, `@JoinColumn` and `mappedBy`.
+
+**Expected response:**
+
+```json
+{
+  "id": 1,
+  "firstName": "John",
+  "lastName": "Smith",
+  "membershipProfile": {
+    "membershipNumber": "LIB-1001",
+    "membershipType": "PREMIUM",
+    "expirationDate": "2027-12-25"
+  }
+}
+```
+
+**Focus:** One-to-one mapping, owning and inverse sides, nested DTOs.
+
+---
+
+## 5. Many-to-Many – Books and Authors - DONE
+GET /books/{bookId}/authors
+
+Implement the relationship between books and authors.
+
+**Requirements:**
+
+- One book can have multiple authors.
+- One author can write multiple books.
+- Use `@ManyToMany` and `@JoinTable`.
+- Assign authors to books.
+- Retrieve all authors of a book.
+- Retrieve all books written by an author.
+
+**Expected response:**
+
+```json
+{
+  "id": 10,
+  "title": "Clean Code",
+  "authors": [
+    {
+      "id": 20,
+      "name": "Robert C. Martin"
+    }
+  ]
+}
+```
+
+**Focus:** Many-to-many mapping, join tables and DTO relationships.
+
+---
+
+6. Borrowing and Returning Books - DONE
+
+Complete two exercises to practice business logic and updating related
+entities.
+
+Exercise 1: Borrow a Book
+
+Implement:
+
+POST /borrowings
+
+Request body:
+
+    {
+      "memberId": 1,
+      "bookId": 2
+    }
+
+The service should:
+
+1.  Find the member.
+2.  Find the book.
+3.  Check whether the book is available.
+4.  Create a borrowing record.
+5.  Mark the book as unavailable.
+
+Exercise 2: Return a Book
+
+Implement:
+
+PUT /borrowings/{borrowingId}/return
+
+The service should:
+
+1.  Find the borrowing record.
+2.  Change its status to RETURNED.
+3.  Mark the associated book as available again.
+
+Focus: - Business logic in the service layer. - Updating multiple
+related entities. - Repository operations. - Basic entity state
+management.
+
+You do not need to implement an endpoint that retrieves all currently
+borrowed books.
+
+------------------------------------------------------------------------
+
+7. Advanced Repository Queries – JPQL and Native SQL
+
+Complete two queries that demonstrate the core repository-query
+concepts.
+
+Exercise 1: Find Books Borrowed by a Member
+GET /members/{memberId}/borrowed-books
+
+Retrieve all books borrowed by a specific member.
+
+Example repository method:
+
+    List<Book> findBooksByMemberId(Long memberId);
+
+Use JPQL.
+
+Focus: - JPQL. - Entity relationships. - JOIN operations.
+
+[
+  {
+    "id": 1,
+    "title": "Effective Java",
+    "isbn": "9780134685991"
+  },
+  {
+    "id": 4,
+    "title": "Java: The Complete Reference",
+    "isbn": "9781260440232"
+  }
+]
+
+
+Exercise 2: Find the Most Borrowed Books
+GET /books/most-borrowed
+
+Retrieve books ordered by the number of times they have been borrowed.
+
+Example response:
+
+    [
+      {
+        "bookId": 1,
+        "bookTitle": "Effective Java",
+        "totalBorrowings": 25
+      }
+    ]
+
+Use a native SQL query.
+
+Focus: - JOIN. - GROUP BY. - COUNT. - ORDER BY. - DTO projections.
+
+You do not need to implement the other advanced queries from the
+original exercise.
+
+------------------------------------------------------------------------
+
+8. Transaction Management and the N+1 Query Problem
+
+Complete two small exercises.
+
+Exercise 1: Transaction Management
+POST /borrowings
+
+Extend the borrowing operation from Problem 6 to create an audit record.
+
+The operation should:
+
+1.  Create a borrowing record.
+2.  Update the book’s availability to false.
+3.  Create a borrowing audit record.
+
+Put @Transactional on the service method.
+
+Then deliberately make the audit-record operation fail (for example, by
+violating a database constraint). Verify that the borrowing record and
+book-availability update are rolled back as well.
+
+Expected behaviour:
+
+If creating the audit record fails, none of the three database changes
+should remain committed.
+
+Focus: - @Transactional. - Rollback. - Database consistency.
+---
+
+## General Requirements
+
+- Use the PostgreSQL database schema provided for this exercise.
+- Follow Controller, Service and Repository architecture.
+- Use Lombok to reduce boilerplate.
+- Use MapStruct for Entity-to-DTO and DTO-to-Entity mapping.
+- Use Jakarta Validation for request validation.
+- Handle exceptions properly.
+- Never return JPA entities directly from controllers.
+- Keep business logic inside the Service layer.
+- Use proper HTTP status codes and meaningful API responses.
+
+## Expected Learning Outcome
+
+By completing these eight exercises, the intern should gain practical experience with:
+
+1. Spring Boot application architecture.
+2. CRUD operations and REST APIs.
+3. Request and Response DTOs.
+4. MapStruct and Lombok.
+5. JPA entity relationships (One-to-One, One-to-Many, Many-to-One and Many-to-Many).
+6. Filtering, pagination and sorting.
+7. SQL, JPQL and advanced repository queries.
+8. Business logic and database transactions.
+9. N+1 query problems and performance optimization.
+
+**The objective is not to build a perfect Library Management System. The objective is to understand these backend concepts well enough to start contributing to a real Spring Boot project.**
